@@ -165,18 +165,19 @@ class DetectionDataset(HagridDataset):
 
         image = self._load_image(image_pth)
 
-        if self.one_class:
+        united_boxes = row.get("united_bbox")
+        if self.one_class or (pd.api.types.is_scalar(united_boxes) and pd.isna(united_boxes)):
             labels = np.array([self.labels[label] for label in row["labels"]])
             iter_boxes = [row["bboxes"][i] for i in range(len(row["bboxes"]))]
         else:
             labels = []
             iter_boxes = []
-            for i in range(len(row["united_bbox"])):
-                if row["united_bbox"][i] is None:
+            for i, united_box in enumerate(united_boxes):
+                if united_box is None:
                     iter_boxes.append(row["bboxes"][i])
                     labels.append(self.labels[row["labels"][i]])
                 else:
-                    iter_boxes.append(row["united_bbox"][i])
+                    iter_boxes.append(united_box)
                     labels.append(self.labels[row["united_label"][i]])
             labels = np.array(labels)
 
@@ -211,7 +212,7 @@ class DetectionDataset(HagridDataset):
             transformed_target = self.transform(image=image, bboxes=target["boxes"], class_labels=target["labels"])
             image = transformed_target["image"] / 255.0
             target["boxes"] = torch.tensor(transformed_target["bboxes"], dtype=torch.float32)
-            target["labels"] = torch.tensor(transformed_target["class_labels"])
+            target["labels"] = torch.tensor(transformed_target["class_labels"], dtype=torch.long)
 
         if self.one_class:
             target["labels"] = torch.ones_like(target["labels"])
